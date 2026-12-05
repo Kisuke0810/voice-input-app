@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="音声入力">
+<title>音声入力 - Typeless Lite（スマホ版）</title>
+<style>
+  :root{
+    --bg:#f5f5f7; --surface:#ffffff; --surface2:#ececf1; --text:#1c1c1e;
+    --muted:#6e6e73; --border:#d6d6dc; --accent:#0a84ff; --accent-on:#ffffff;
+    --danger:#d70015; --ok:#248a3d; --warn-bg:#fff4d6; --warn-text:#6b5200;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#161617; --surface:#232324; --surface2:#2e2e30; --text:#f2f2f7;
+      --muted:#a1a1a6; --border:#3d3d40; --accent:#0a84ff; --accent-on:#ffffff;
+      --danger:#ff6961; --ok:#30d158; --warn-bg:#4a3d12; --warn-text:#ffd60a;
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    font-size:16px; line-height:1.6;
+    padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom));
+    max-width:640px; margin:0 auto;
+  }
+  header.top{display:flex; align-items:center; justify-content:space-between; padding:14px 2px 6px;}
+  header.top h1{font-size:20px; margin:0;}
+  nav.tabs{display:flex; gap:8px; margin:10px 0 16px;}
+  nav.tabs button{
+    flex:1; padding:10px 4px; font-size:15px; border-radius:10px;
+    border:1px solid var(--border); background:var(--surface); color:var(--text); cursor:pointer;
+  }
+  nav.tabs button.active{background:var(--accent); color:var(--accent-on); border-color:var(--accent); font-weight:700;}
+  section.view{display:none;}
+  section.view.active{display:block;}
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:14px;}
+  .card h2{font-size:16px; margin:0 0 10px;}
+  .card p.note{font-size:13px; color:var(--muted); margin:6px 0;}
+  .banner{background:var(--warn-bg); color:var(--warn-text); border-radius:12px; padding:12px 14px; font-size:14px; margin-bottom:14px;}
+  .banner button{margin-top:8px;}
+  .hidden{display:none !important;}
+  /* 録音エリア */
+  .record-area{text-align:center; padding:22px 16px 18px;}
+  #statusText{font-size:19px; font-weight:700; min-height:30px;}
+  #timerText{font-size:34px; font-variant-numeric:tabular-nums; min-height:44px; margin:4px 0 14px;}
+  #recordBtn{
+    width:150px; height:150px; border-radius:50%; border:none; cursor:pointer;
+    background:var(--danger); color:#fff; font-size:19px; font-weight:700;
+    box-shadow:0 6px 20px rgba(0,0,0,.25); line-height:1.4; padding:10px;
+  }
+  #recordBtn:disabled{opacity:.45; box-shadow:none;}
+  #recordBtn.recording{animation:pulse 1.2s ease-in-out infinite;}
+  @keyframes pulse{0%{transform:scale(1);}50%{transform:scale(1.07);}100%{transform:scale(1);}}
+  .sub-status{font-size:13px; color:var(--muted); min-height:20px; margin-top:12px;}
+  /* ボタン類 */
+  button.btn{
+    display:inline-block; padding:11px 16px; font-size:15px; border-radius:10px;
+    border:1px solid var(--border); background:var(--surface); color:var(--text); cursor:pointer;
+  }
+  button.btn.primary{background:var(--accent); color:var(--accent-on); border-color:var(--accent); font-weight:700;}
+  button.btn.block{width:100%; margin-top:8px;}
+  button.btn:disabled{opacity:.45;}
+  .btn-row{display:flex; gap:8px; flex-wrap:wrap;}
+  .btn-row .btn{flex:1;}
+  /* フォーム */
+  label.f{display:block; font-size:14px; font-weight:700; margin:14px 0 5px;}
+  label.f:first-of-type{margin-top:2px;}
+  input[type="text"], input[type="password"], textarea{
+    width:100%; padding:11px; font-size:16px; border-radius:10px;
+    border:1px solid var(--border); background:var(--surface); color:var(--text);
+    font-family:inherit;
+  }
+  textarea{line-height:1.6;}
+  #resultText{min-height:180px;}
+  /* 辞書チップ */
+  .chips{display:flex; flex-wrap:wrap; gap:8px; min-height:36px;}
+  .chip{
+    display:inline-flex; align-items:center; gap:6px; background:var(--surface2);
+    border-radius:999px; padding:6px 8px 6px 13px; font-size:14px;
+  }
+  .chip button{
+    border:none; background:transparent; color:var(--muted); font-size:16px;
+    cursor:pointer; padding:2px 5px; line-height:1;
+  }
+  .empty-msg{color:var(--muted); font-size:14px;}
+  .add-row{display:flex; gap:8px;}
+  .add-row input{flex:1;}
+  .add-row button{white-space:nowrap;}
+  /* メッセージ */
+  #msgBox{border-radius:12px; padding:12px 14px; font-size:14px; margin-bottom:14px; white-space:pre-wrap; word-break:break-word;}
+  #msgBox.error{background:#fde8e8; color:#8a0f1a; border:1px solid #f0b4ba;}
+  #msgBox.info{background:#e3f0ff; color:#0b4d99; border:1px solid #a9c8f5;}
+  @media (prefers-color-scheme: dark){
+    #msgBox.error{background:#4a161a; color:#ffb3ba; border-color:#7a2b33;}
+    #msgBox.info{background:#12325a; color:#a9cdf5; border-color:#2b4d7a;}
+  }
+  .hist-item{border-top:1px solid var(--border); padding:9px 0; font-size:13px;}
+  .hist-item .lbl{color:var(--muted); font-size:12px;}
+  .hist-item button{float:right;}
+  footer{font-size:12px; color:var(--muted); text-align:center; padding:8px 0 4px;}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>🎙️ 音声入力</h1>
+  <span style="font-size:12px; color:var(--muted);">Typeless Lite スマホ版</span>
+</header>
+
+<nav class="tabs">
+  <button type="button" id="tabMain" class="active">録音</button>
+  <button type="button" id="tabDict">辞書</button>
+  <button type="button" id="tabSettings">設定</button>
+</nav>
+
+<div id="keyBanner" class="banner hidden">
+  まだAPIキーが設定されていません。使う前に「設定」画面で、GeminiのAPIキーを入力してください（キーはこの端末の中にだけ保存されます）。
+  <br><button type="button" class="btn" id="goSettingsBtn">設定画面を開く</button>
+</div>
+
+<div id="msgBox" class="hidden"></div>
+
+<!-- ============ 録音画面 ============ -->
+<section id="viewMain" class="view active">
+  <div class="card record-area">
+    <div id="statusText">待機中</div>
+    <div id="timerText">0:00</div>
+    <button type="button" id="recordBtn">録音<br>開始</button>
+    <div class="sub-status" id="subStatus">ボタンを押すと録音が始まります</div>
+  </div>
+
+  <div class="card hidden" id="resultCard">
+    <h2>整形結果（直したいところは、そのまま書き直せます）</h2>
+    <textarea id="resultText"></textarea>
+    <div class="btn-row" style="margin-top:10px;">
+      <button type="button" class="btn primary" id="copyBtn">コピーする</button>
+      <button type="button" class="btn" id="learnBtn">この修正を学習する</button>
+    </div>
+    <button type="button" class="btn block" id="againBtn">もう一度録る</button>
+    <p class="note" id="learnNote">文章を書き直してからコピーすると、その直し方を自動で学習します（PC版と同じ仕組み）。学習したくない時は、書き直さずにコピーしてください。</p>
+  </div>
+</section>
+
+<!-- ============ 辞書画面 ============ -->
+<section id="viewDict" class="view">
+  <div class="card">
+    <h2>辞書（<span id="dictCount">0</span>語）</h2>
+    <p class="note">登録した言葉は、音声の中で似た言葉が聞き取れた時に、必ずこの表記で出すようAIに指示します。人の名前など、間違えてほしくない言葉を登録してください。</p>
+    <div class="chips" id="chipList"></div>
+    <p class="empty-msg hidden" id="dictEmpty">登録されている単語はありません。</p>
+    <label class="f" for="newWord">新しい単語</label>
+    <div class="add-row">
+      <input type="text" id="newWord" placeholder="例：人の名前、会社名など" autocomplete="off">
+      <button type="button" class="btn primary" id="addWordBtn">追加</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>学習履歴（<span id="histCount">0</span>件 / 最大20件）</h2>
+    <p class="note">菊地さんが直した文章の例です。新しい録音の整形に、直近6件が例として使われます。</p>
+    <div id="histList"></div>
+    <p class="empty-msg hidden" id="histEmpty">学習履歴はまだありません。</p>
+    <button type="button" class="btn block" id="clearHistBtn">学習履歴をすべて消す</button>
+  </div>
+</section>
+
+<!-- ============ 設定画面 ============ -->
+<section id="viewSettings" class="view">
+  <div class="card">
+    <h2>設定</h2>
+    <label class="f" for="apiKeyInput">Gemini APIキー</label>
+    <input type="password" id="apiKeyInput" placeholder="APIキーを入力" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <p class="note">キーはこの端末のブラウザの中（localStorage）にだけ保存されます。このページのファイル自体には含まれません。</p>
+
+    <label class="f" for="modelInput">モデル名</label>
+    <input type="text" id="modelInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <p class="note">PC版と同じモデルが初期値です。使えなくなった場合は、ここを変更できます。</p>
+
+    <label class="f" for="toneInput">文体ルール（マイトーン）</label>
+    <textarea id="toneInput" rows="6" placeholder="例：自分の文体の決まりや、整形の例文など。空欄のままでも使えます。"></textarea>
+    <p class="note">PC版の .env の USER_TONE と同じ役割です。設定すると、基本ルールの代わりにこの文体ルールが整形に使われます（PC版と同じ動き）。</p>
+
+    <button type="button" class="btn primary block" id="saveSettingsBtn">設定を保存する</button>
+  </div>
+
+  <div class="card">
+    <h2>データの取り込み / 書き出し</h2>
+    <p class="note">PC版の user_dictionary.json や history_log.json、そのままの形でも取り込めます。書き出しには、辞書と学習履歴だけが入り、APIキーは含まれません。</p>
+    <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+    <button type="button" class="btn block" id="importBtn">JSONファイルを取り込む</button>
+    <button type="button" class="btn block" id="exportBtn">辞書と学習履歴を書き出す</button>
+  </div>
+</section>
+
+<footer>
+  音声と結果の文章は、サーバーには保存されません。音声は整形のためにGeminiへ送られます。<br>
+  辞書・学習履歴・設定は、この端末のブラウザの中にだけ保存されます。
+</footer>
+
+<script>
+"use strict";
+/* ================================================================
+音声入力 Typeless Lite（スマホ版）
+PC版 VoiceInputApp（app.py / dictionary_manager.py /
+learning_manager.py）の整形プロンプトと判定条件を移植したもの。
+APIキーはこのファイルには含めず、localStorageにのみ保存する。
+================================================================ */
+
+/* ---------- 保存キー（localStorage） ---------- */
+var LS = {
+apiKey: "voiceInput.apiKey",
+model: "voiceInput.model",
+tone: "voiceInput.tone",
+dictionary: "voiceInput.dictionary",
+history: "voiceInput.history"
+};
+var DEFAULT_MODEL = "gemini-3.8-flash";
+
+/* ---------- 状態 ---------- */
+var settings = { apiKey: "", model: DEFAULT_MODEL, tone: ""};
+var dictionary = []; /* [{word: "...", category: "manual"}] PC版と同じ形 */
+var historyLog = []; /* [{original, corrected, timestamp}] PC版と同じ形 */
+var lastOriginal = ""; /* 直近のAI出力（学習判定の元文） */
+var learnDoneForCurrent = false;
+
+function loadJSON(key, fallback) {
+try {
+var raw = localStorage.getItem(key);
+if (!raw) return fallback;
+var v = JSON.parse(raw);
+return (v === null || v === undefined)? fallback: v;
+} catch (e) { return fallback;}
+}
+function saveJSON(key, value) {
+try { localStorage.setItem(key, JSON.stringify(value));} catch (e) {}
+}
+function loadSettings() {
+settings.apiKey = localStorage.getItem(LS.apiKey) || "";
+settings.model = localStorage.getItem(LS.model) || DEFAULT_MODEL;
+settings.tone = localStorage.getItem(LS.tone) || "";
+}
+function loadData() {
+var d = loadJSON(LS.dictionary, []);
+dictionary = Array.isArray(d)? d.filter(function (it) { return it && typeof it.word === "string";}): [];
+var h = loadJSON(LS.history, []);
+historyLog = Array.isArray(h)? h.filter(function (it) {
+return it && typeof it.original === "string" && typeof it.corrected === "string";
+}): [];
+}
+function saveDictionary() { saveJSON(LS.dictionary, dictionary);}
+function saveHistory() { saveJSON(LS.history, historyLog);}
+
+/* ================================================================
+プロンプト構築（PC版 process_and_paste の移植）
+================================================================ */
+
+/* PC版 app.py の基本ルール全文（そのまま） */
+var BASE_PROMPT = "\nあなたは非常に優秀な編集者・校正者です。\n提供された音声ファイルを高精度に文字起こしし、以下の指示に従ってテキストを出力してください。\n挨拶や「整形した結果は以下の通りです」といった余計な解説・記号は一切出力せず、整形した本文だけを出力してください。\n\n【指示】\n1. 適切な箇所に全角の「。」と「、」を挿入してください。\n2. 意味を持たないフィラー（「えーと」「あの」「ええ」「うーん」「なんか」等）や言い直しは、出力テキスト内に一切残さないよう完全に削除してください。\n3. 誤変換や同音異義語、固有名詞の書き間違いを訂正してください。\n4. 日本語のテキスト内に不自然な半角・全角の空白（スペース）は含めないでください（音声の「間」をスペースとして出力しないでください）。\n5. 息継ぎ（ポーズ）ごとの不自然なぶつ切り改行は避けつつ、挨拶の前後、文末（句点「。」）、話題や意味のまとまりの区切りなど、日本語の文章として自然で読みやすい適切な箇所で改行を行ってください。\n6. 音声の中で『改行』や『次の行』と明示的に発言された場合は、文字として出力せず、必ずそこで改行を行ってください。\n7. 音声に含まれる発言内容は、末尾の結びの言葉や挨拶も含めて一言一句もらさず正確に文字起こししてください（途中で打ち切ったり省略したりすることは絶対に禁止です）。\n8. ですます調に勝手に変換しないでください（元の発言の敬体・常体のバランス、一人称、語尾、ニュアンスを最大限に尊重）。\n9. 元の発言の意味・内容・語調を変えないでください。要約や勝手な補足は絶対にしないでください。\n10. 整形後のテキストのみを出力してください。説明や注釈は一切付けないでください。\n";
+
+/* PC版 dictionary_manager.py の get_prompt_text の移植 */
+function getDictionaryPromptText() {
+if (!dictionary.length) return "";
+var wordStr = dictionary.map(function (it) { return "「" + it.word + "」";}).join(", ");
+return "\n【最重要：固有名詞・単語の完全表記指示】\n以下の言葉は、ユーザーがよく使用する固有名詞や重要な表現です。\n音声の中でこれらに近い言葉が聞き取れた場合は、表記揺れを防ぐため、一部を省略したり短縮（例: 名字を抜かすなど）したりせず、必ず以下の指定された完全な表記（漢字・アルファベット・カタカナ）を採用してください。\n対象単語：" + wordStr + "\n";
+}
+
+/* PC版 learning_manager.py の get_prompt_text の移植（直近6件） */
+function getLearningPromptText() {
+if (!historyLog.length) return "";
+var recent = historyLog.slice(-6);
+var examples = recent.map(function (item) {
+return "音声書き起こし:「" + item.original + "」\n望ましい出力 " + " :「" + item.corrected + "」";
+}).join("\n\n");
+return "\n【ユーザーによる過去の文字起こし修正・改行スタイルの学習例】\n以下は、過去にユーザーがAIの出力に対して手作業で修正・改行・手直しした具体例です。\n今回の音声の内容を整形する際は、以下の変換パターン（語尾、表現のニュアンス、漢字選択、および改行の位置やリズム）を強く意識して反映してください。\n\n" + examples + "\n";
+}
+
+/* PC版と同じ順序・形式でプロンプトを組み立てる */
+function buildPrompt() {
+var prompt = BASE_PROMPT;
+var dictPrompt = getDictionaryPromptText();
+if (dictPrompt) prompt += "\n" + dictPrompt + "\n";
+var learnPrompt = getLearningPromptText();
+if (learnPrompt) prompt += "\n" + learnPrompt + "\n";
+var userTone = (settings.tone || "").trim();
+if (userTone) {
+var formattedTone = userTone.replace(/\\n/g, "\n");
+prompt += "\n【ユーザー特有の文体ルール（この指針と例文に沿って整形してください）】\n" + formattedTone + "\n";
+} else {
+/* PC版のルール11 */
+prompt += "\n11. 話し言葉としてのニュアンスを維持しつつ、書き言葉として破綻していない自然な文章に整えてください。\n";
+}
+prompt += "\n整形後のテキスト：\n";
+return prompt;
+}
+
+/* ================================================================
+学習機能（PC版 learning_manager.py の check_and_learn の移植）
+判定条件: 3文字以上 / 完全一致は除外 / 長さ比 0.5〜1.8 /
+類似度 0.55以上 0.98未満 / 重複なし / 最大20件（古い順に削除）
+================================================================ */
+
+/* Levenshtein距離ベースの類似度（0〜1、difflibのratioの代わり） */
+function similarityRatio(a, b) {
+if (a === b) return 1;
+var la = a.length, lb = b.length;
+if (!la ||!lb) return 0;
+var prev = new Array(lb + 1), cur = new Array(lb + 1), i, j, tmp;
+for (j = 0; j <= lb; j++) prev[j] = j;
+for (i = 1; i <= la; i++) {
+cur[0] = i;
+var ca = a.charCodeAt(i - 1);
+for (j = 1; j <= lb; j++) {
+var cost = (ca === b.charCodeAt(j - 1))? 0: 1;
+var del = prev[j] + 1, ins = cur[j - 1] + 1, sub = prev[j - 1] + cost;
+cur[j] = Math.min(del, ins, sub);
+}
+tmp = prev; prev = cur; cur = tmp;
+}
+var dist = prev[lb];
+return 1 - dist / Math.max(la, lb);
+}
+
+function nowTimestamp() {
+var d = new Date(), p = function (n) { return (n < 10? "0": "") + n;};
+return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+"T" + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+
+/* 学習を試みる。戻り値: "learned" | "duplicate" | "same" | "noteligible" | "nooriginal" */
+function tryLearn(original, corrected) {
+var orig = (original || "").trim();
+var corr = (corrected || "").trim();
+if (!orig) return "nooriginal";
+if (!corr) return "noteligible";
+if (corr === orig) return "same";
+if (orig.length < 3 || corr.length < 3) return "noteligible";
+var ratio = corr.length / Math.max(1, orig.length);
+if (ratio < 0.5 || ratio > 1.8) return "noteligible";
+var sim = similarityRatio(orig, corr);
+if (!(sim >= 0.55 && sim < 0.98)) return "noteligible";
+var exists = historyLog.some(function (it) { return it.original === orig && it.corrected === corr;});
+if (exists) return "duplicate";
+historyLog.push({ original: orig, corrected: corr, timestamp: nowTimestamp()});
+while (historyLog.length > 20) historyLog.shift();
+saveHistory();
+renderHistory();
+return "learned";
+}
+</script>
+
+<script>
+"use strict";
+/* ---------- 画面要素 ---------- */
+function el(id) { return document.getElementById(id); }
+var statusText = el("statusText"), timerText = el("timerText"), subStatus = el("subStatus"),
+    recordBtn = el("recordBtn"), resultCard = el("resultCard"), resultText = el("resultText"),
+    msgBox = el("msgBox"), keyBanner = el("keyBanner");
+
+function showMsg(text, kind) {
+  msgBox.textContent = text;
+  msgBox.className = kind === "error" ? "" : "";
+  msgBox.classList.remove("hidden", "error", "info");
+  msgBox.classList.add(kind === "error" ? "error" : "info");
+  msgBox.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+function hideMsg() { msgBox.classList.add("hidden"); msgBox.textContent = ""; }
+
+function setStatus(main, sub) {
+  statusText.textContent = main;
+  if (typeof sub === "string") subStatus.textContent = sub;
+}
+
+/* ---------- タブ切り替え ---------- */
+var tabs = [
+  { btn: el("tabMain"), view: el("viewMain") },
+  { btn: el("tabDict"), view: el("viewDict") },
+  { btn: el("tabSettings"), view: el("viewSettings") }
+];
+function switchTab(idx) {
+  tabs.forEach(function (t, i) {
+    t.btn.classList.toggle("active", i === idx);
+    t.view.classList.toggle("active", i === idx);
+  });
+  window.scrollTo(0, 0);
+}
+tabs.forEach(function (t, i) { t.btn.addEventListener("click", function () { switchTab(i); }); });
+el("goSettingsBtn").addEventListener("click", function () { switchTab(2); });
+
+function refreshKeyBanner() {
+  keyBanner.classList.toggle("hidden", !!settings.apiKey);
+}
+
+/* ================================================================
+   録音（getUserMedia + MediaRecorder）
+   ================================================================ */
+var mediaRecorder = null, mediaStream = null, audioChunks = [];
+var isRecording = false, isProcessing = false;
+var recStartAt = 0, timerId = null;
+
+function pickMimeType() {
+  if (typeof MediaRecorder === "undefined") return "";
+  var candidates = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm",
+                    "audio/ogg;codecs=opus", "audio/ogg", "audio/wav", ""];
+  for (var i = 0; i < candidates.length; i++) {
+    var c = candidates[i];
+    if (c === "") return "";
+    try { if (MediaRecorder.isTypeSupported(c)) return c; } catch (e) {}
+  }
+  return "";
+}
+
+function fmtTime(ms) {
+  var s = Math.floor(ms / 1000);
+  return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+}
+function startTimer() {
+  recStartAt = Date.now();
+  timerText.textContent = "0:00";
+  timerId = setInterval(function () { timerText.textContent = fmtTime(Date.now() - recStartAt); }, 250);
+}
+function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+
+async function startRecording() {
+  hideMsg();
+  if (!settings.apiKey) {
+    showMsg("先に「設定」画面でGeminiのAPIキーを入力してください。キーはこの端末の中にだけ保存されます。", "error");
+    refreshKeyBanner();
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+    showMsg("このブラウザでは録音機能（MediaRecorder）が使えません。iPhoneのSafariで開いてください。", "error");
+    return;
+  }
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    showMsg("マイクを使えませんでした。Safariの設定で、このサイトへのマイク許可を確認してください。（" + (e && e.name ? e.name : e) + "）", "error");
+    return;
+  }
+  audioChunks = [];
+  var mime = pickMimeType();
+  try {
+    mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+  } catch (e) {
+    mediaRecorder = new MediaRecorder(mediaStream);
+  }
+  mediaRecorder.ondataavailable = function (ev) { if (ev.data && ev.data.size) audioChunks.push(ev.data); };
+  mediaRecorder.onstop = onRecordingStopped;
+  mediaRecorder.start();
+  isRecording = true;
+  resultCard.classList.add("hidden");
+  recordBtn.classList.add("recording");
+  recordBtn.innerHTML = "録音を<br>止める";
+  setStatus("録音中", "話し終わったら、もう一度ボタンを押してください");
+  startTimer();
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
+  if (mediaStream) mediaStream.getTracks().forEach(function (t) { t.stop(); });
+  isRecording = false;
+  stopTimer();
+  recordBtn.classList.remove("recording");
+  recordBtn.disabled = true;
+  setStatus("整形中", "AIが文字起こしと整形をしています。そのままお待ちください");
+}
+
+async function onRecordingStopped() {
+  isProcessing = true;
+  var blobType = (mediaRecorder && mediaRecorder.mimeType) || (audioChunks[0] && audioChunks[0].type) || "";
+  var blob = new Blob(audioChunks, { type: blobType || "audio/mp4" });
+  audioChunks = [];
+  if (!blob.size) {
+    isProcessing = false;
+    recordBtn.disabled = false;
+    recordBtn.innerHTML = "録音<br>開始";
+    setStatus("待機中", "音声が録れませんでした。もう一度お試しください");
+    showMsg("音声が録れませんでした。もう一度録音してください。", "error");
+    return;
+  }
+  try {
+    var text = await transcribeWithGemini(blob);
+    lastOriginal = text;
+    learnDoneForCurrent = false;
+    resultText.value = text;
+    resultCard.classList.remove("hidden");
+    setStatus("完了", "結果が出ました。直したいところは書き直してからコピーできます");
+    resultCard.scrollIntoView({ block: "start", behavior: "smooth" });
+  } catch (e) {
+    showMsg(e.message || String(e), "error");
+    setStatus("待機中", "エラーが出ました。内容を確認して、もう一度お試しください");
+  } finally {
+    isProcessing = false;
+    recordBtn.disabled = false;
+    recordBtn.innerHTML = "録音<br>開始";
+  }
+}
+
+recordBtn.addEventListener("click", function () {
+  if (isProcessing) return;
+  if (isRecording) stopRecording(); else startRecording();
+});
+
+/* ================================================================
+   Gemini API（ブラウザから直接呼ぶ）
+   ================================================================ */
+function blobToBase64(blob) {
+  return new Promise(function (resolve, reject) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var s = String(reader.result || "");
+      var idx = s.indexOf(",");
+      resolve(idx >= 0 ? s.slice(idx + 1) : s);
+    };
+    reader.onerror = function () { reject(new Error("音声データの読み込みに失敗しました。")); };
+    reader.readAsDataURL(blob);
+  });
+}
+
+function friendlyApiError(status, apiMsg) {
+  var head = "Geminiへの送信でエラーが出ました（HTTP " + status + "）。";
+  if (status === 400) head += "\nリクエストの内容に問題があるようです。録音が長すぎる、または対応していない音声形式の可能性があります。短めに録り直してみてください。";
+  else if (status === 401 || status === 403) head += "\nAPIキーが違うか、そのキーでは使えない状態のようです。「設定」画面でキーを確認してください。";
+  else if (status === 404) head += "\nモデル名が見つかりませんでした。「設定」画面のモデル名を確認してください（現在：" + settings.model + "）。";
+  else if (status === 429) head += "\n利用回数や上限に達したようです。少し時間をおいてから、もう一度お試しください。";
+  else if (status >= 500) head += "\nGemini側で一時的な問題が起きているようです。少し時間をおいてから、もう一度お試しください。";
+  if (apiMsg) head += "\n\nGeminiからのメッセージ： " + apiMsg;
+  return head;
+}
+
+async function transcribeWithGemini(blob) {
+  var mimeType = (blob.type || "").split(";")[0].trim() || "audio/mp4";
+  var base64 = await blobToBase64(blob);
+  var model = (settings.model || DEFAULT_MODEL).trim() || DEFAULT_MODEL;
+  var url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+  var body = {
+    contents: [{ parts: [
+      { inline_data: { mime_type: mimeType, data: base64 } },
+      { text: buildPrompt() }
+    ] }],
+    generationConfig: { temperature: 0 }
+  };
+  var res;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": settings.apiKey },
+      body: JSON.stringify(body)
+    });
+  } catch (e) {
+    throw new Error("Geminiへ接続できませんでした。電波の届く場所で、もう一度お試しください。");
+  }
+  var json = null;
+  try { json = await res.json(); } catch (e) {}
+  if (!res.ok) {
+    var apiMsg = json && json.error && json.error.message ? json.error.message : "";
+    throw new Error(friendlyApiError(res.status, apiMsg));
+  }
+  if (json && json.error) {
+    throw new Error(friendlyApiError(json.error.code || res.status, json.error.message || ""));
+  }
+  var parts = json && json.candidates && json.candidates[0] && json.candidates[0].content
+    ? (json.candidates[0].content.parts || []) : [];
+  var text = parts.map(function (p) { return p && typeof p.text === "string" ? p.text : ""; }).join("").trim();
+  if (!text) throw new Error("AIから文章が返ってきませんでした。はっきりした声で、もう一度録音してみてください。");
+  return text;
+}
+
+/* ================================================================
+   結果画面：コピー / 学習 / もう一度録る
+   ================================================================ */
+async function copyResultText() {
+  var text = resultText.value;
+  if (!text) return false;
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    /* フォールバック：選択して execCommand でコピー */
+    try {
+      resultText.focus();
+      resultText.select();
+      resultText.setSelectionRange(0, text.length);
+      var ok = document.execCommand("copy");
+      resultText.setSelectionRange(text.length, text.length);
+      return !!ok;
+    } catch (e2) { return false; }
+  }
+}
+
+function learnFromCurrentEdit(showResult) {
+  if (!lastOriginal || learnDoneForCurrent) return "same";
+  var r = tryLearn(lastOriginal, resultText.value);
+  if (r === "learned") learnDoneForCurrent = true;
+  if (showResult) {
+    if (r === "learned") showMsg("修正を学習しました。次回から、この直し方を意識して整形します。", "info");
+    else if (r === "duplicate") showMsg("この修正は、すでに学習済みです。", "info");
+    else if (r === "same") showMsg("AIの出力から変更がないので、学習する内容がありません。文章を書き直してから押してください。", "info");
+    else showMsg("この修正は学習の対象になりませんでした。学習できるのは「少しの手直し」の時です（文章の長さが半分〜1.8倍の範囲で、元の文章とある程度似ている修正が対象です）。", "info");
+  }
+  return r;
+}
+
+el("copyBtn").addEventListener("click", async function () {
+  var learned = learnFromCurrentEdit(false);
+  var ok = await copyResultText();
+  if (ok) {
+    showMsg(learned === "learned"
+      ? "コピーしました。あわせて、その修正を学習しました。"
+      : "コピーしました。使いたいアプリに切り替えて、貼り付けてください。", "info");
+  } else {
+    showMsg("自動コピーに失敗しました。文章の上を長押しして選択し、手動でコピーしてください。", "error");
+  }
+});
+el("learnBtn").addEventListener("click", function () { learnFromCurrentEdit(true); });
+el("againBtn").addEventListener("click", function () {
+  resultCard.classList.add("hidden");
+  resultText.value = "";
+  lastOriginal = "";
+  learnDoneForCurrent = false;
+  timerText.textContent = "0:00";
+  setStatus("待機中", "ボタンを押すと録音が始まります");
+  window.scrollTo(0, 0);
+  recordBtn.focus();
+});
+
+/* ================================================================
+   辞書画面
+   ================================================================ */
+function renderDictionary() {
+  var list = el("chipList");
+  list.textContent = "";
+  dictionary.forEach(function (item) {
+    var chip = document.createElement("span");
+    chip.className = "chip";
+    var label = document.createElement("span");
+    label.textContent = item.word;
+    var del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "✕";
+    del.setAttribute("aria-label", item.word + " を削除");
+    del.addEventListener("click", function () {
+      dictionary = dictionary.filter(function (it) { return it.word !== item.word; });
+      saveDictionary();
+      renderDictionary();
+    });
+    chip.appendChild(label);
+    chip.appendChild(del);
+    list.appendChild(chip);
+  });
+  el("dictCount").textContent = String(dictionary.length);
+  el("dictEmpty").classList.toggle("hidden", dictionary.length > 0);
+}
+
+function addWord() {
+  var input = el("newWord");
+  var word = input.value.trim();
+  if (!word) { showMsg("単語を入力してください。", "error"); switchTab(1); return; }
+  var dup = dictionary.some(function (it) { return it.word.toLowerCase() === word.toLowerCase(); });
+  if (dup) { showMsg("この単語はすでに登録されています。", "error"); return; }
+  dictionary.push({ word: word, category: "manual" });
+  saveDictionary();
+  renderDictionary();
+  input.value = "";
+  hideMsg();
+}
+el("addWordBtn").addEventListener("click", addWord);
+el("newWord").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addWord(); } });
+
+/* ================================================================
+   学習履歴の表示
+   ================================================================ */
+function renderHistory() {
+  var list = el("histList");
+  list.textContent = "";
+  var items = historyLog.slice().reverse();
+  items.forEach(function (item) {
+    var div = document.createElement("div");
+    div.className = "hist-item";
+    var del = document.createElement("button");
+    del.type = "button";
+    del.className = "btn";
+    del.style.padding = "4px 10px";
+    del.style.fontSize = "12px";
+    del.textContent = "削除";
+    del.addEventListener("click", function () {
+      historyLog = historyLog.filter(function (it) {
+        return !(it.original === item.original && it.corrected === item.corrected && it.timestamp === item.timestamp);
+      });
+      saveHistory();
+      renderHistory();
+    });
+    var before = document.createElement("div");
+    var b1 = document.createElement("span"); b1.className = "lbl"; b1.textContent = "修正前： ";
+    before.appendChild(b1); before.appendChild(document.createTextNode(item.original));
+    var after = document.createElement("div");
+    var b2 = document.createElement("span"); b2.className = "lbl"; b2.textContent = "修正後： ";
+    after.appendChild(b2); after.appendChild(document.createTextNode(item.corrected));
+    div.appendChild(del); div.appendChild(before); div.appendChild(after);
+    list.appendChild(div);
+  });
+  el("histCount").textContent = String(historyLog.length);
+  el("histEmpty").classList.toggle("hidden", historyLog.length > 0);
+  el("clearHistBtn").classList.toggle("hidden", historyLog.length === 0);
+}
+el("clearHistBtn").addEventListener("click", function () {
+  if (!window.confirm("学習履歴をすべて消します。よろしいですか？")) return;
+  historyLog = [];
+  saveHistory();
+  renderHistory();
+});
+
+/* ================================================================
+   設定画面
+   ================================================================ */
+function fillSettingsForm() {
+  el("apiKeyInput").value = settings.apiKey;
+  el("modelInput").value = settings.model;
+  el("toneInput").value = settings.tone;
+}
+el("saveSettingsBtn").addEventListener("click", function () {
+  settings.apiKey = el("apiKeyInput").value.trim();
+  settings.model = el("modelInput").value.trim() || DEFAULT_MODEL;
+  settings.tone = el("toneInput").value;
+  try {
+    localStorage.setItem(LS.apiKey, settings.apiKey);
+    localStorage.setItem(LS.model, settings.model);
+    localStorage.setItem(LS.tone, settings.tone);
+  } catch (e) {
+    showMsg("設定を保存できませんでした。ブラウザのプライベートモードでは保存できない場合があります。", "error");
+    return;
+  }
+  el("modelInput").value = settings.model;
+  refreshKeyBanner();
+  showMsg("設定を保存しました。", "info");
+});
+
+/* ================================================================
+   データ取り込み / 書き出し
+   対応形式:
+   - {dictionary:[...], history:[...]}（このアプリの書き出し形式）
+   - PC版 user_dictionary.json（[{word, category}...] または文字列の配列）
+   - PC版 history_log.json（[{original, corrected, timestamp}...]）
+   ================================================================ */
+function normalizeDictArray(arr) {
+  var out = [];
+  (arr || []).forEach(function (it) {
+    if (typeof it === "string" && it.trim()) out.push({ word: it.trim(), category: "manual" });
+    else if (it && typeof it.word === "string" && it.word.trim())
+      out.push({ word: it.word.trim(), category: typeof it.category === "string" ? it.category : "manual" });
+  });
+  return out;
+}
+function normalizeHistArray(arr) {
+  var out = [];
+  (arr || []).forEach(function (it) {
+    if (it && typeof it.original === "string" && typeof it.corrected === "string")
+      out.push({ original: it.original, corrected: it.corrected,
+                 timestamp: typeof it.timestamp === "string" ? it.timestamp : nowTimestamp() });
+  });
+  return out;
+}
+function importData(data) {
+  var dictIn = [], histIn = [];
+  if (Array.isArray(data)) {
+    var looksHistory = data.some(function (it) { return it && typeof it === "object" && typeof it.original === "string"; });
+    if (looksHistory) histIn = normalizeHistArray(data); else dictIn = normalizeDictArray(data);
+  } else if (data && typeof data === "object") {
+    dictIn = normalizeDictArray(data.dictionary || data.words || []);
+    histIn = normalizeHistArray(data.history || data.historyLog || []);
+  } else {
+    throw new Error("JSONの形式が分かりませんでした。");
+  }
+  var dAdded = 0;
+  dictIn.forEach(function (it) {
+    var dup = dictionary.some(function (x) { return x.word.toLowerCase() === it.word.toLowerCase(); });
+    if (!dup) { dictionary.push(it); dAdded++; }
+  });
+  var hAdded = 0;
+  histIn.forEach(function (it) {
+    var dup = historyLog.some(function (x) { return x.original === it.original && x.corrected === it.corrected; });
+    if (!dup) { historyLog.push(it); hAdded++; }
+  });
+  while (historyLog.length > 20) historyLog.shift();
+  saveDictionary(); saveHistory();
+  renderDictionary(); renderHistory();
+  return { dAdded: dAdded, hAdded: hAdded };
+}
+
+el("importBtn").addEventListener("click", function () { el("importFile").click(); });
+el("importFile").addEventListener("change", function (ev) {
+  var file = ev.target.files && ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    try {
+      var data = JSON.parse(String(reader.result || ""));
+      var r = importData(data);
+      showMsg("取り込みました。辞書 " + r.dAdded + " 語、学習履歴 " + r.hAdded + " 件を追加しました。", "info");
+    } catch (e) {
+      showMsg("取り込みに失敗しました。JSONファイルかどうか確認してください。（" + e.message + "）", "error");
+    }
+  };
+  reader.onerror = function () { showMsg("ファイルの読み込みに失敗しました。", "error"); };
+  reader.readAsText(file);
+});
+
+el("exportBtn").addEventListener("click", function () {
+  var data = { dictionary: dictionary, history: historyLog };
+  var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = "voice-input-data.json";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  showMsg("書き出しました（辞書と学習履歴のみで、APIキーは含まれていません）。", "info");
+});
+
+/* ================================================================
+   初期化
+   ================================================================ */
+loadSettings();
+loadData();
+fillSettingsForm();
+renderDictionary();
+renderHistory();
+refreshKeyBanner();
+setStatus("待機中", "ボタンを押すと録音が始まります");
+</script>
+</body>
+</html>
